@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Catalog - EcoBazaar</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <span>🌿 EcoBazaar</span>
+                </div>
+                <ul class="nav-links"></ul>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 2rem 0;">
+        <h1 style="margin-bottom: 2rem;">Product Catalog</h1>
+        
+        <div style="display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;">
+            <input type="text" id="searchInput" placeholder="Search products..." style="flex: 1; padding: 0.8rem; border: 1px solid #ddd; border-radius: 5px;">
+            <select id="filterSelect" style="padding: 0.8rem; border: 1px solid #ddd; border-radius: 5px;">
+                <option value="all">All Products</option>
+                <option value="eco">Eco-Certified Only</option>
+                <option value="rating-a">Rating A</option>
+                <option value="rating-b">Rating B</option>
+            </select>
+            <button onclick="searchProducts()" class="btn btn-primary">Search</button>
+        </div>
+
+        <div id="loadingSpinner" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Loading products...</p>
+        </div>
+
+        <div id="productsGrid" class="product-grid"></div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let allProducts = [];
+
+        async function loadProducts() {
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            try {
+                const products = await apiRequest('/products');
+                allProducts = products;
+                displayProducts(products);
+            } catch (error) {
+                showAlert('Failed to load products', 'error');
+            } finally {
+                document.getElementById('loadingSpinner').classList.add('hidden');
+            }
+        }
+
+        function displayProducts(products) {
+            const grid = document.getElementById('productsGrid');
+            
+            if (products.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center;">No products found</p>';
+                return;
+            }
+            
+            grid.innerHTML = products.map(product => `
+                <div class="card">
+                    <img src="${product.imageUrl || 'https://via.placeholder.com/280x200?text=Product'}" 
+                         alt="${product.name}" class="card-img">
+                    <div class="card-body">
+                        <h3 class="card-title">${product.name}</h3>
+                        <div style="margin: 0.5rem 0;">
+                            <span class="eco-badge rating-${product.ecoRating ? product.ecoRating.toLowerCase() : 'd'}">
+                                Rating ${product.ecoRating || 'D'}
+                            </span>
+                            ${product.ecoCertified ? '<span class="eco-certified">✓ Certified</span>' : ''}
+                        </div>
+                        <div class="carbon-info">
+                            🌍 ${formatCarbon(product.carbonImpact)}
+                        </div>
+                        <p class="card-text">${product.details ? product.details.substring(0, 100) + '...' : 'No description'}</p>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong style="font-size: 1.3rem; color: #2ecc71;">${formatCurrency(product.price)}</strong>
+                            <button onclick="viewProduct(${product.id})" class="btn btn-secondary">View</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function searchProducts() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filter = document.getElementById('filterSelect').value;
+            
+            let filtered = allProducts;
+            
+            // Apply search
+            if (searchTerm) {
+                filtered = filtered.filter(p => 
+                    p.name.toLowerCase().includes(searchTerm) ||
+                    (p.details && p.details.toLowerCase().includes(searchTerm))
+                );
+            }
+            
+            // Apply filter
+            if (filter === 'eco') {
+                filtered = filtered.filter(p => p.ecoCertified);
+            } else if (filter.startsWith('rating-')) {
+                const rating = filter.split('-')[1].toUpperCase();
+                filtered = filtered.filter(p => p.ecoRating === rating);
+            }
+            
+            displayProducts(filtered);
+        }
+
+        function viewProduct(productId) {
+            window.location.href = `/product.html?id=${productId}`;
+        }
+
+        // Search on enter key
+        document.getElementById('searchInput').addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') {
+                searchProducts();
+            }
+        });
+
+        document.getElementById('filterSelect').addEventListener('change', searchProducts);
+
+        // Load products on page load
+        loadProducts();
+    </script>
+    
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 EcoBazaar - Shop Sustainably, Live Greener</p>
+        </div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - EcoBazaar</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <span>🌿 EcoBazaar</span>
+                </div>
+                <ul class="nav-links"></ul>
+            </nav>
+        </div>
+    </header>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3>🌿 Menu</h3>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/catalog.html" class="sidebar-link">
+                    <span class="icon">🏪</span>
+                    <span>Shop Products</span>
+                </a>
+                <a href="/dashboard.html" class="sidebar-link active">
+                    <span class="icon">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/cart.html" class="sidebar-link">
+                    <span class="icon">🛒</span>
+                    <span>My Cart</span>
+                </a>
+                <a href="#" class="sidebar-link" id="sellerLink" style="display: none;">
+                    <span class="icon">📦</span>
+                    <span>My Products</span>
+                </a>
+                <a href="#" class="sidebar-link" id="adminLink" style="display: none;">
+                    <span class="icon">⚙️</span>
+                    <span>Admin Panel</span>
+                </a>
+                <a href="#" onclick="logout()" class="sidebar-link">
+                    <span class="icon">🚪</span>
+                    <span>Logout</span>
+                </a>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="container" style="padding: 2rem 0;">
+        <h1 style="margin-bottom: 2rem;">Your Dashboard</h1>
+        
+        <div class="dashboard-stats">
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-content">
+                    <h3 id="totalOrders">0</h3>
+                    <p>Total Orders</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🌱</div>
+                <div class="stat-content">
+                    <h3 id="carbonSaved">0 kg</h3>
+                    <p>Carbon Saved</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⭐</div>
+                <div class="stat-content">
+                    <h3 id="ecoScore">0</h3>
+                    <p>Eco Score</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🏆</div>
+                <div class="stat-content">
+                    <h3 id="ecoRank">-</h3>
+                    <p>Eco Rank</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="dashboard-section">
+                <h2>Monthly Carbon Footprint Trend</h2>
+                <canvas id="carbonChart"></canvas>
+            </div>
+
+            <div class="dashboard-section">
+                <h2>Your Top Eco-Friendly Purchases</h2>
+                <div id="topProducts">
+                    <p class="loading-text">Loading...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Recent Orders</h2>
+            <div id="recentOrders">
+                <p class="loading-text">Loading orders...</p>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Eco-Achievement Badges</h2>
+            <div class="badges-container" id="badges">
+                <div class="badge">
+                    <span class="badge-icon">🌟</span>
+                    <p>First Purchase</p>
+                </div>
+                <div class="badge locked">
+                    <span class="badge-icon">🌿</span>
+                    <p>Green Champion</p>
+                </div>
+                <div class="badge locked">
+                    <span class="badge-icon">♻️</span>
+                    <p>Eco Warrior</p>
+                </div>
+                <div class="badge locked">
+                    <span class="badge-icon">🌍</span>
+                    <p>Planet Saver</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="download-report">
+            <button class="btn btn-primary" onclick="downloadReport()">
+                📥 Download Eco Report
+            </button>
+        </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        requireAuth();
+        let carbonChart;
+
+        async function loadDashboard() {
+            const userId = getUserId();
+            
+            try {
+                // Load orders
+                const orders = await apiRequest(`/orders/user/${userId}`);
+                displayOrders(orders);
+                
+                // Update stats
+                document.getElementById('totalOrders').textContent = orders.length;
+                
+                const totalCarbon = orders.reduce((sum, order) => sum + order.totalCarbon, 0);
+                const carbonSaved = totalCarbon * 0.3; // Assume 30% saved by choosing eco products
+                document.getElementById('carbonSaved').textContent = formatCarbon(carbonSaved);
+                
+                // Load carbon report
+                const reports = await apiRequest(`/carbon-report/user/${userId}`);
+                displayCarbonChart(reports);
+                
+                // Load top eco products
+                await displayTopEcoProducts(orders);
+                
+                // Update eco score
+                const user = await apiRequest(`/users/${userId}`);
+                document.getElementById('ecoScore').textContent = user.ecoScore ? user.ecoScore.toFixed(0) : '0';
+                
+            } catch (error) {
+                console.error('Dashboard load error:', error);
+                showAlert('Failed to load dashboard data', 'error');
+            }
+        }
+
+        function displayOrders(orders) {
+            const container = document.getElementById('recentOrders');
+            
+            if (orders.length === 0) {
+                container.innerHTML = '<p class="empty-state">No orders yet. Start shopping!</p>';
+                return;
+            }
+            
+            const recentOrders = orders.slice(0, 5);
+            container.innerHTML = recentOrders.map(order => `
+                <div class="order-card">
+                    <div class="order-header">
+                        <span class="order-id">Order #${order.id}</span>
+                        <span class="order-status status-${order.status.toLowerCase()}">${order.status}</span>
+                    </div>
+                    <div class="order-details">
+                        <p><strong>Date:</strong> ${new Date(order.orderDate).toLocaleDateString()}</p>
+                        <p><strong>Total:</strong> ${formatCurrency(order.totalPrice)}</p>
+                        <p><strong>Carbon Impact:</strong> ${formatCarbon(order.totalCarbon)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function displayTopEcoProducts(orders) {
+            const container = document.getElementById('topProducts');
+            
+            if (orders.length === 0) {
+                container.innerHTML = '<p class="empty-state">No purchases yet</p>';
+                return;
+            }
+            
+            try {
+                // Get all products from orders
+                const productMap = new Map();
+                
+                for (const order of orders) {
+                    for (const item of order.orderItems || []) {
+                        const product = await apiRequest(`/products/${item.productId}`);
+                        if (product.ecoCertified) {
+                            if (productMap.has(item.productId)) {
+                                productMap.get(item.productId).count += item.quantity;
+                            } else {
+                                productMap.set(item.productId, { product, count: item.quantity });
+                            }
+                        }
+                    }
+                }
+                
+                const topProducts = Array.from(productMap.values())
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 5);
+                
+                if (topProducts.length === 0) {
+                    container.innerHTML = '<p class="empty-state">No eco-certified purchases yet</p>';
+                    return;
+                }
+                
+                container.innerHTML = topProducts.map(({product, count}) => `
+                    <div class="eco-product-item">
+                        <span class="eco-badge">🌿</span>
+                        <div class="product-info">
+                            <h4>${product.name}</h4>
+                            <p>${formatCarbon(product.carbonImpact)} • Purchased ${count}x</p>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Top products error:', error);
+                container.innerHTML = '<p class="empty-state">Unable to load products</p>';
+            }
+        }
+
+        function displayCarbonChart(reports) {
+            const ctx = document.getElementById('carbonChart');
+            
+            // Sample data - last 6 months
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+            const carbonData = reports.length > 0 
+                ? reports.slice(-6).map(r => r.carbonSaved || 0)
+                : [0.5, 1.2, 0.8, 1.5, 2.1, 1.8];
+            
+            if (carbonChart) {
+                carbonChart.destroy();
+            }
+            
+            carbonChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [{
+                        label: 'Carbon Saved (kg CO₂e)',
+                        data: carbonData,
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function downloadReport() {
+            showAlert('Generating eco report...', 'success');
+            
+            // Simulate report download
+            setTimeout(() => {
+                const reportContent = `
+EcoBazaar Carbon Report
+=======================
+User: ${localStorage.getItem('userName') || 'User'}
+Generated: ${new Date().toLocaleDateString()}
+
+Total Orders: ${document.getElementById('totalOrders').textContent}
+Carbon Saved: ${document.getElementById('carbonSaved').textContent}
+Eco Score: ${document.getElementById('ecoScore').textContent}
+
+Thank you for choosing EcoBazaar and making sustainable choices!
+                `.trim();
+                
+                const blob = new Blob([reportContent], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ecobazaar-report-${Date.now()}.txt`;
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                showAlert('Report downloaded successfully!', 'success');
+            }, 1000);
+        }
+
+        // Load dashboard on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboard();
+            
+            // Show role-based links
+            const role = localStorage.getItem('role');
+            if (role === 'SELLER') {
+                const sellerLink = document.getElementById('sellerLink');
+                if (sellerLink) {
+                    sellerLink.style.display = 'flex';
+                    sellerLink.href = '/seller.html';
+                }
+            }
+            if (role === 'ADMIN') {
+                const adminLink = document.getElementById('adminLink');
+                if (adminLink) {
+                    adminLink.style.display = 'flex';
+                    adminLink.href = '/admin.html';
+                }
+            }
+        });
+    </script>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
