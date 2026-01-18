@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details - EcoBazaar</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <span>🌿 EcoBazaar</span>
+                </div>
+                <ul class="nav-links"></ul>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 2rem 0;">
+        <div id="productDetails" style="max-width: 1200px; margin: 0 auto;"></div>
+    </div>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 EcoBazaar - Shop Sustainably, Live Greener</p>
+        </div>
+    </footer>
+
+    <script src="/js/app.js"></script>
+    <script>
+        loadNavigation();
+        
+        async function loadProduct() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+            
+            if (!productId) {
+                window.location.href = '/catalog.html';
+                return;
+            }
+            
+            try {
+                const product = await apiRequest(`/products/${productId}`);
+                displayProduct(product);
+            } catch (error) {
+                showAlert('Failed to load product details', 'error');
+                document.getElementById('productDetails').innerHTML = `
+                    <div class="empty-state">
+                        <h3>Product Not Found</h3>
+                        <p>The product you're looking for doesn't exist or has been removed.</p>
+                        <a href="/catalog.html" class="btn btn-primary">Browse Products</a>
+                    </div>
+                `;
+            }
+        }
+
+        function displayProduct(product) {
+            const container = document.getElementById('productDetails');
+            const carbonLevel = product.carbonImpact < 5 ? 'low' : product.carbonImpact < 10 ? 'medium' : 'high';
+            
+            container.innerHTML = `
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; background: white; padding: 3rem; border-radius: 10px; box-shadow: 0 2px 15px rgba(0,0,0,0.1);">
+                    <div>
+                        <img src="${product.imageUrl || 'https://via.placeholder.com/600x600?text=' + encodeURIComponent(product.name)}" 
+                             alt="${product.name}" 
+                             style="width: 100%; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+                    </div>
+                    <div>
+                        <h1 style="color: #2c3e50; margin-bottom: 1rem; font-size: 2.5rem;">${product.name}</h1>
+                        <p class="product-price" style="font-size: 2rem; margin: 1rem 0;">${formatCurrency(product.price)}</p>
+                        
+                        <div class="carbon-badge ${carbonLevel}" style="margin: 1.5rem 0; font-size: 1.1rem;">
+                            🌍 ${product.carbonImpact.toFixed(2)} kg CO₂e
+                        </div>
+                        
+                        ${product.ecoCertified ? '<div class="eco-certified" style="font-size: 1rem;">✓ Eco-Certified Product</div>' : ''}
+                        
+                        <p style="margin: 2rem 0; line-height: 1.8; color: #555; font-size: 1.05rem;">
+                            ${product.details || 'High-quality eco-friendly product designed with sustainability in mind. Manufactured using responsible practices to minimize environmental impact.'}
+                        </p>
+                        
+                        <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 8px; margin: 2rem 0;">
+                            <p><strong>Seller:</strong> ${product.sellerName || 'EcoBazaar'}</p>
+                            <p><strong>Category:</strong> ${product.category || 'General'}</p>
+                            <p><strong>Stock:</strong> ${product.stock > 0 ? `${product.stock} units available` : 'Out of stock'}</p>
+                        </div>
+                        
+                        <div style="margin: 2rem 0;">
+                            <h3 style="color: #2ecc71; margin-bottom: 1rem; font-size: 1.3rem;">🌱 Environmental Impact</h3>
+                            <p style="color: #666; line-height: 1.6;">
+                                This product's carbon footprint is <strong>${carbonLevel.toUpperCase()}</strong> compared to similar products. 
+                                ${carbonLevel === 'low' ? 'Great choice! You\'re making a positive impact.' : 
+                                  carbonLevel === 'medium' ? 'Moderate impact - consider greener alternatives when available.' :
+                                  'High impact - we recommend exploring lower carbon alternatives.'}
+                            </p>
+                        </div>
+                        
+                        <div style="display: flex; gap: 1rem; align-items: center; margin-top: 2rem;">
+                            <label style="font-weight: 600;">Quantity:</label>
+                            <input type="number" id="quantity-${product.id}" value="1" min="1" max="${product.stock}" 
+                                   style="width: 80px; padding: 0.8rem; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem;">
+                        </div>
+                        
+                        <button class="btn btn-primary" 
+                                onclick="addProductToCart(${product.id})" 
+                                ${product.stock <= 0 ? 'disabled' : ''}
+                                style="width: 100%; padding: 1.2rem; font-size: 1.2rem; margin-top: 1.5rem;">
+                            ${product.stock > 0 ? '🛒 Add to Cart' : '❌ Out of Stock'}
+                        </button>
+                    </div>
+                </div>
+                
+                <div style="background: white; padding: 2.5rem; border-radius: 10px; margin-top: 2rem; box-shadow: 0 2px 15px rgba(0,0,0,0.1);">
+                    <h2 style="color: #2ecc71; margin-bottom: 1.5rem; font-size: 1.8rem;">📊 Carbon Impact Breakdown</h2>
+                    <p style="color: #666; margin-bottom: 2rem; line-height: 1.6;">Understanding where emissions come from helps make better purchasing decisions.</p>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
+                        <div style="background: linear-gradient(135deg, #d5f4e6 0%, #a8e6cf 100%); padding: 2rem; border-radius: 10px; text-align: center;">
+                            <h4 style="color: #27ae60; margin-bottom: 0.5rem; font-size: 1.1rem;">🏭 Manufacturing</h4>
+                            <p style="font-size: 2.5rem; color: #27ae60; font-weight: bold; margin: 0.8rem 0;">${(product.carbonImpact * 0.4).toFixed(2)}</p>
+                            <p style="color: #27ae60; font-size: 1rem;">kg CO₂e</p>
+                            <p style="color: #27ae60; font-size: 0.85rem; margin-top: 0.5rem;">40% of total</p>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #fef5e7 0%, #f9e79f 100%); padding: 2rem; border-radius: 10px; text-align: center;">
+                            <h4 style="color: #f39c12; margin-bottom: 0.5rem; font-size: 1.1rem;">🚚 Transportation</h4>
+                            <p style="font-size: 2.5rem; color: #f39c12; font-weight: bold; margin: 0.8rem 0;">${(product.carbonImpact * 0.3).toFixed(2)}</p>
+                            <p style="color: #f39c12; font-size: 1rem;">kg CO₂e</p>
+                            <p style="color: #f39c12; font-size: 0.85rem; margin-top: 0.5rem;">30% of total</p>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); padding: 2rem; border-radius: 10px; text-align: center;">
+                            <h4 style="color: #27ae60; margin-bottom: 0.5rem; font-size: 1.1rem;">📦 Packaging</h4>
+                            <p style="font-size: 2.5rem; color: #27ae60; font-weight: bold; margin: 0.8rem 0;">${(product.carbonImpact * 0.3).toFixed(2)}</p>
+                            <p style="color: #27ae60; font-size: 1rem;">kg CO₂e</p>
+                            <p style="color: #27ae60; font-size: 0.85rem; margin-top: 0.5rem;">30% of total</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); padding: 2rem; border-radius: 10px; margin-top: 2rem;">
+                    <h3 style="color: #27ae60; margin-bottom: 1rem; font-size: 1.4rem;">💡 Eco-Tip</h3>
+                    <p style="color: #27ae60; line-height: 1.8; font-size: 1.05rem;">
+                        Products with lower carbon footprints help reduce your overall environmental impact. 
+                        Consider combining purchases to reduce shipping emissions, and choose products with eco-certifications when available!
+                    </p>
+                </div>
+            `;
+        }
+
+        async function addProductToCart(productId) {
+            const quantity = document.getElementById(`quantity-${productId}`).value;
+            
+            try {
+                await apiRequest('/cart/add', 'POST', { 
+                    productId: productId,
+                    quantity: parseInt(quantity)
+                });
+                showAlert('✓ Product added to cart successfully!', 'success');
+                updateCartCount();
+            } catch (error) {
+                showAlert('Failed to add product to cart', 'error');
+            }
+        }
+
+        // Load product on page load
+        loadProduct();
+        updateCartCount();
+    </script>
+</body>
+</html>

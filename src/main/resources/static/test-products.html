@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Products API</title>
+</head>
+<body>
+    <h1>Product API Test</h1>
+    <button onclick="testAPI()">Test API Call</button>
+    <div id="result" style="margin-top: 20px; padding: 20px; background-color: #f0f0f0; border: 1px solid #ccc;"></div>
+    
+    <script>
+        async function testAPI() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p>Loading...</p>';
+            
+            try {
+                console.log('Fetching products from: http://localhost:8080/api/products');
+                const response = await fetch('http://localhost:8080/api/products');
+                
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+                
+                if (!response.ok) {
+                    resultDiv.innerHTML = `<p style="color: red;">Error: ${response.status} - ${response.statusText}</p>`;
+                    return;
+                }
+                
+                const products = await response.json();
+                console.log('Products received:', products);
+                
+                resultDiv.innerHTML = `
+                    <h2>Success! Found ${products.length} products:</h2>
+                    <pre>${JSON.stringify(products, null, 2)}</pre>
+                `;
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+        
+        // Auto-test on load
+        window.addEventListener('load', testAPI);
+    </script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - EcoBazaar</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <span>🌿 EcoBazaar</span>
+                </div>
+                <ul class="nav-links"></ul>
+            </nav>
+        </div>
+    </header>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3>🛒 Cart</h3>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/catalog.html" class="sidebar-link">
+                    <span class="icon">🏪</span>
+                    <span>Shop Products</span>
+                </a>
+                <a href="/dashboard.html" class="sidebar-link">
+                    <span class="icon">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/cart.html" class="sidebar-link active">
+                    <span class="icon">🛒</span>
+                    <span>My Cart</span>
+                </a>
+                <a href="#" class="sidebar-link" id="sellerLink" style="display: none;">
+                    <span class="icon">📦</span>
+                    <span>My Products</span>
+                </a>
+                <a href="#" onclick="logout()" class="sidebar-link">
+                    <span class="icon">🚪</span>
+                    <span>Logout</span>
+                </a>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="container" style="padding: 2rem 0;">
+        <h1 style="margin-bottom: 2rem;">Shopping Cart</h1>
+        
+        <div class="cart-layout">
+            <div class="cart-items">
+                <div id="cartItemsContainer">
+                    <p class="loading-text">Loading cart...</p>
+                </div>
+            </div>
+            
+            <div class="cart-summary">
+                <h2>Cart Summary</h2>
+                
+                <div class="summary-row">
+                    <span>Subtotal:</span>
+                    <span id="subtotal">$0.00</span>
+                </div>
+                
+                <div class="summary-row">
+                    <span>Items:</span>
+                    <span id="itemCount">0</span>
+                </div>
+                
+                <div class="summary-row carbon-row">
+                    <span>🌱 Total Carbon Impact:</span>
+                    <span id="totalCarbon">0 kg CO₂e</span>
+                </div>
+                
+                <div class="eco-suggestions" id="ecoSuggestions">
+                    <!-- Dynamic suggestions will appear here -->
+                </div>
+                
+                <hr style="margin: 1rem 0;">
+                
+                <div class="summary-row total-row">
+                    <span><strong>Total:</strong></span>
+                    <span id="total"><strong>$0.00</strong></span>
+                </div>
+                
+                <button class="btn btn-primary btn-block" onclick="proceedToCheckout()">
+                    Proceed to Checkout
+                </button>
+                
+                <button class="btn btn-secondary btn-block" onclick="continueShopping()">
+                    Continue Shopping
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        requireAuth();
+        let cartData = null;
+        let productsData = [];
+
+        async function loadCart() {
+            const userId = getUserId();
+            
+            try {
+                cartData = await apiRequest(`/cart/${userId}`);
+                productsData = [];
+                
+                // Load product details for each cart item
+                for (const item of cartData.items) {
+                    const product = await apiRequest(`/products/${item.productId}`);
+                    productsData.push({ ...item, product });
+                }
+                
+                displayCart();
+                updateSummary();
+                await loadEcoSuggestions();
+            } catch (error) {
+                console.error('Cart load error:', error);
+                showAlert('Failed to load cart', 'error');
+            }
+        }
+
+        function displayCart() {
+            const container = document.getElementById('cartItemsContainer');
+            
+            if (!productsData || productsData.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-cart">
+                        <p>Your cart is empty</p>
+                        <button class="btn btn-primary" onclick="continueShopping()">Start Shopping</button>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = productsData.map(item => {
+                const product = item.product;
+                const itemTotal = product.price * item.quantity;
+                const itemCarbon = product.carbonImpact * item.quantity;
+                
+                return `
+                    <div class="cart-item" data-item-id="${item.id}">
+                        <div class="item-image">
+                            <img src="${product.imageUrl || 'https://via.placeholder.com/100'}" alt="${product.name}">
+                        </div>
+                        <div class="item-details">
+                            <h3>${product.name}</h3>
+                            <p class="item-price">${formatCurrency(product.price)}</p>
+                            <div class="item-carbon">
+                                <span class="eco-badge-${product.ecoRating}">${product.ecoRating}</span>
+                                <span>${formatCarbon(product.carbonImpact)} per unit</span>
+                                ${product.ecoCertified ? '<span class="certified">✓ Eco-Certified</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="item-quantity">
+                            <button onclick="updateQuantity(${item.id}, ${item.quantity - 1})">-</button>
+                            <input type="number" value="${item.quantity}" min="1" 
+                                   onchange="updateQuantity(${item.id}, this.value)">
+                            <button onclick="updateQuantity(${item.id}, ${item.quantity + 1})">+</button>
+                        </div>
+                        <div class="item-total">
+                            <p><strong>${formatCurrency(itemTotal)}</strong></p>
+                            <p class="carbon-impact">${formatCarbon(itemCarbon)}</p>
+                        </div>
+                        <button class="btn-remove" onclick="removeItem(${item.id})">×</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSummary() {
+            if (!productsData || productsData.length === 0) {
+                document.getElementById('subtotal').textContent = '$0.00';
+                document.getElementById('total').innerHTML = '<strong>$0.00</strong>';
+                document.getElementById('itemCount').textContent = '0';
+                document.getElementById('totalCarbon').textContent = '0 kg CO₂e';
+                return;
+            }
+            
+            let subtotal = 0;
+            let totalItems = 0;
+            let totalCarbon = 0;
+            
+            productsData.forEach(item => {
+                subtotal += item.product.price * item.quantity;
+                totalItems += item.quantity;
+                totalCarbon += item.product.carbonImpact * item.quantity;
+            });
+            
+            document.getElementById('subtotal').textContent = formatCurrency(subtotal);
+            document.getElementById('total').innerHTML = `<strong>${formatCurrency(subtotal)}</strong>`;
+            document.getElementById('itemCount').textContent = totalItems;
+            document.getElementById('totalCarbon').textContent = formatCarbon(totalCarbon);
+        }
+
+        async function updateQuantity(itemId, newQuantity) {
+            const userId = getUserId();
+            newQuantity = parseInt(newQuantity);
+            
+            if (newQuantity < 1) {
+                if (confirm('Remove this item from cart?')) {
+                    await removeItem(itemId);
+                }
+                return;
+            }
+            
+            try {
+                await apiRequest(`/cart/${userId}/items/${itemId}?quantity=${newQuantity}`, 'PUT');
+                await loadCart();
+                showAlert('Cart updated', 'success');
+            } catch (error) {
+                console.error('Update error:', error);
+                showAlert('Failed to update cart', 'error');
+            }
+        }
+
+        async function removeItem(itemId) {
+            const userId = getUserId();
+            
+            try {
+                await apiRequest(`/cart/${userId}/items/${itemId}`, 'DELETE');
+                await loadCart();
+                showAlert('Item removed', 'success');
+            } catch (error) {
+                console.error('Remove error:', error);
+                showAlert('Failed to remove item', 'error');
+            }
+        }
+
+        async function loadEcoSuggestions() {
+            const container = document.getElementById('ecoSuggestions');
+            
+            if (!productsData || productsData.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            // Find high-carbon items and suggest alternatives
+            const highCarbonItems = productsData.filter(item => 
+                item.product.carbonImpact > 3.0 && !item.product.ecoCertified
+            );
+            
+            if (highCarbonItems.length === 0) {
+                container.innerHTML = `
+                    <div class="eco-message success">
+                        <span>🌟</span>
+                        <p>Great choices! Your cart is eco-friendly.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                const alternatives = await apiRequest('/products/eco-friendly');
+                const suggestion = alternatives[0];
+                
+                container.innerHTML = `
+                    <div class="eco-message warning">
+                        <span>💡</span>
+                        <div>
+                            <p><strong>Greener Alternative:</strong></p>
+                            <p>Consider "${suggestion.name}" - ${formatCarbon(suggestion.carbonImpact)}</p>
+                            <a href="/product.html?id=${suggestion.id}" class="link-btn">View Product</a>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Suggestions error:', error);
+            }
+        }
+
+        async function proceedToCheckout() {
+            if (!productsData || productsData.length === 0) {
+                showAlert('Your cart is empty', 'error');
+                return;
+            }
+            
+            const userId = getUserId();
+            
+            try {
+                const summary = await apiRequest(`/cart/${userId}/summary`);
+                
+                const order = {
+                    userId: parseInt(userId),
+                    totalPrice: summary.totalPrice,
+                    totalCarbon: summary.totalCarbon,
+                    status: 'PENDING',
+                    shippingAddress: 'Default Address' // In real app, collect this
+                };
+                
+                const createdOrder = await apiRequest('/orders', 'POST', order);
+                
+                // Clear cart
+                await apiRequest(`/cart/${userId}`, 'DELETE');
+                
+                showAlert('Order placed successfully!', 'success');
+                
+                setTimeout(() => {
+                    window.location.href = '/dashboard.html';
+                }, 1500);
+                
+            } catch (error) {
+                console.error('Checkout error:', error);
+                showAlert('Failed to place order', 'error');
+            }
+        }
+
+        function continueShopping() {
+            window.location.href = '/catalog.html';
+        }
+
+        // Load cart on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            requireAuth();
+            loadCart();
+            
+            // Show seller link if user is a seller
+            const role = localStorage.getItem('role');
+            if (role === 'SELLER') {
+                const sellerLink = document.getElementById('sellerLink');
+                if (sellerLink) {
+                    sellerLink.style.display = 'flex';
+                    sellerLink.href = '/seller.html';
+                }
+            }
+        });
+    </script>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
