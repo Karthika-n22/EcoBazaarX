@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details - EcoBazaar</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <span>🌿 EcoBazaar</span>
+                </div>
+                <ul class="nav-links"></ul>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 2rem 0;">
+        <div id="productDetails" style="max-width: 1000px; margin: 0 auto;"></div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function loadProduct() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+            
+            if (!productId) {
+                window.location.href = '/catalog.html';
+                return;
+            }
+            
+            try {
+                const product = await apiRequest(`/products/${productId}`);
+                displayProduct(product);
+            } catch (error) {
+                showAlert('Failed to load product details', 'error');
+            }
+        }
+
+        function displayProduct(product) {
+            const container = document.getElementById('productDetails');
+            
+            container.innerHTML = `
+                <div class="card">
+                    <img src="${product.imageUrl || 'https://via.placeholder.com/800x400?text=Product'}" 
+                         alt="${product.name}" style="width: 100%; height: 400px; object-fit: cover;">
+                    <div class="card-body" style="padding: 2rem;">
+                        <h1 style="margin-bottom: 1rem;">${product.name}</h1>
+                        
+                        <div style="margin: 1rem 0;">
+                            <span class="eco-badge rating-${product.ecoRating ? product.ecoRating.toLowerCase() : 'd'}">
+                                Eco Rating ${product.ecoRating || 'D'}
+                            </span>
+                            ${product.ecoCertified ? '<span class="eco-certified">✓ Eco-Certified</span>' : ''}
+                        </div>
+                        
+                        <div class="carbon-info" style="font-size: 1.2rem; margin: 1rem 0;">
+                            🌍 Carbon Footprint: ${formatCarbon(product.carbonImpact)}
+                        </div>
+                        
+                        <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 10px; margin: 1.5rem 0;">
+                            <h3 style="margin-bottom: 0.5rem;">Carbon Impact Breakdown</h3>
+                            <p>This product generates ${formatCarbon(product.carbonImpact)} of CO₂ emissions.</p>
+                            ${product.carbonImpact < 3 ? 
+                                '<p style="color: #2ecc71;"><strong>Great choice!</strong> This product has a low carbon footprint.</p>' :
+                                '<p style="color: #f39c12;"><strong>Consider alternatives</strong> with lower carbon impact.</p>'
+                            }
+                        </div>
+                        
+                        <div style="margin: 1.5rem 0;">
+                            <h3>Product Details</h3>
+                            <p>${product.details || 'No description available'}</p>
+                        </div>
+                        
+                        <div style="margin: 1.5rem 0;">
+                            <p><strong>Category:</strong> ${product.category || 'General'}</p>
+                            <p><strong>Stock:</strong> ${product.stock > 0 ? `${product.stock} available` : 'Out of stock'}</p>
+                        </div>
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; padding-top: 2rem; border-top: 2px solid #eee;">
+                            <div>
+                                <div style="font-size: 0.9rem; color: #666;">Price</div>
+                                <div style="font-size: 2rem; font-weight: bold; color: #2ecc71;">${formatCurrency(product.price)}</div>
+                            </div>
+                            <div style="display: flex; gap: 1rem; align-items: center;">
+                                <label>Quantity:</label>
+                                <input type="number" id="quantity" value="1" min="1" max="${product.stock}" 
+                                       style="width: 80px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 5px;">
+                                <button onclick="addToCart(${product.id})" class="btn btn-primary" 
+                                        style="padding: 1rem 2rem; font-size: 1.1rem;"
+                                        ${product.stock <= 0 ? 'disabled' : ''}>
+                                    ${product.stock > 0 ? 'Add to Cart' : 'Out of Stock'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function addToCart(productId) {
+            if (!isLoggedIn()) {
+                showAlert('Please login to add items to cart', 'error');
+                setTimeout(() => {
+                    window.location.href = '/login.html';
+                }, 1500);
+                return;
+            }
+            
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const userId = getUserId();
+            
+            try {
+                await apiRequest(`/cart/${userId}/items`, 'POST', { 
+                    productId, 
+                    quantity 
+                });
+                showAlert('Product added to cart!', 'success');
+            } catch (error) {
+                showAlert('Failed to add to cart', 'error');
+            }
+        }
+
+        loadProduct();
+    </script>
+</body>
+</html>
